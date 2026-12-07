@@ -1,0 +1,35 @@
+# C++ Build artifacts
+backend/build/
+backend/build_wsl/
+*.exe
+*.obj
+*.o
+*.pdb
+*.ilk
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Generated experiment data & uploads
+results/experiments.db
+results/experiments/*
+results/uploads/*
+
+# Dataset (too large for git; keep .gitkeep)
+dataset/image_A/*
+dataset/image_B/*
+dataset/ground_truth/*
+!dataset/*/.gitkeep
+
+# OS / IDE
+.vs/
+.vscode/
+Thumbs.db
+.DS_Store

@@ -1,0 +1,63 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-main: #080D16;
+  --bg-secondary: #0D1421;
+  --bg-panel: #111B2B;
+  --bg-elevated: #172438;
+  --accent-cyan: #59D5FF;
+  --accent-violet: #8C7CFF;
+  --status-success: #4BE3A1;
+  --status-warning: #FFBF69;
+  --status-danger: #FF6B79;
+  --text-primary: #EDF4FF;
+  --text-secondary: #91A3BA;
+}
+
+body {
+  background-color: var(--bg-main);
+  color: var(--text-primary);
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+h1, h2, h3, .font-display {
+  font-family: 'Space Grotesk', 'Inter', sans-serif;
+}
+
+.font-mono, code, pre {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+}
+
+.orbital-panel {
+  background-color: #111B2B;
+  border: 1px solid rgba(145, 163, 186, 0.14);
+}
+
+.orbital-elevated {
+  background-color: #172438;
+  border: 1px solid rgba(89, 213, 255, 0.18);
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #080D16;
+}
+::-webkit-scrollbar-thumb {
+  background: #1E2D44;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #2C4162;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
