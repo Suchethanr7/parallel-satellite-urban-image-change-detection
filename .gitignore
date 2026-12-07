@@ -22,12 +22,6 @@ results/experiments.db
 results/experiments/*
 results/uploads/*
 
-# Dataset (too large for git; keep .gitkeep)
-dataset/image_A/*
-dataset/image_B/*
-dataset/ground_truth/*
-!dataset/*/.gitkeep
-
 # OS / IDE
 .vs/
 .vscode/
