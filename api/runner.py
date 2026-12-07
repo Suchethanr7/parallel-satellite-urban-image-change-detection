@@ -1,8 +1,10 @@
+import base64
 import json
 import os
 import platform
 import shutil
 import subprocess
+import tempfile
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -14,8 +16,8 @@ ROOT = Path(__file__).resolve().parent.parent
 NATIVE_EXE = ROOT / "backend" / "build" / "Release" / "change_detect.exe"
 NATIVE_MPI_EXE = ROOT / "backend" / "build" / "Release" / "change_detect_mpi.exe"
 WSL_MPI_BIN = ROOT / "backend" / "build_wsl" / "change_detect_mpi"
-RESULTS_DIR = ROOT / "results"
-EXPERIMENTS_DIR = RESULTS_DIR / "experiments"
+TEMP_ROOT = Path(tempfile.gettempdir()) / "orbital_satellite"
+EXPERIMENTS_DIR = TEMP_ROOT / "latest_output"
 
 JOBS: Dict[str, Dict[str, Any]] = {}
 
@@ -229,6 +231,16 @@ def _invoke_mpi(image_a: Path, image_b: Path, gt_path: Optional[Path],
     return json.loads(proc.stdout.strip())
 
 
+def _read_images_as_data_urls(outdir: Path) -> Dict[str, str]:
+    urls: Dict[str, str] = {}
+    for name in ["difference", "binary_mask", "refined_mask", "overlay", "regions_overlay"]:
+        f = outdir / f"{name}.png"
+        if f.exists():
+            b64 = base64.b64encode(f.read_bytes()).decode("ascii")
+            urls[name] = f"data:image/png;base64,{b64}"
+    return urls
+
+
 def execute_detection_experiment(req_dict: Dict[str, Any]) -> Dict[str, Any]:
     exp_id = str(uuid.uuid4())[:8]
     now = datetime.now(timezone.utc).isoformat()
@@ -237,7 +249,7 @@ def execute_detection_experiment(req_dict: Dict[str, Any]) -> Dict[str, Any]:
     path_b = resolve_safe_path(req_dict["image_b_path"])
     path_gt = resolve_safe_path(req_dict["gt_path"]) if req_dict.get("gt_path") else None
 
-    outdir = EXPERIMENTS_DIR / exp_id
+    outdir = EXPERIMENTS_DIR
     outdir.mkdir(parents=True, exist_ok=True)
 
     create_experiment({
@@ -252,7 +264,6 @@ def execute_detection_experiment(req_dict: Dict[str, Any]) -> Dict[str, Any]:
         "gt_path": str(path_gt) if path_gt else None,
         "config": req_dict,
         "status": "running",
-        "output_dir": str(outdir),
     })
 
     backend = req_dict["backend"]
@@ -316,7 +327,8 @@ def execute_detection_experiment(req_dict: Dict[str, Any]) -> Dict[str, Any]:
                     r["efficiency"] = r["speedup"] / max(1, r.get("mpi_procs", 1) * r["threads"])
 
         insert_benchmark_runs(exp_id, all_runs)
-        update_experiment_result(exp_id, width, height, regions, partitions, warning, "completed")
+        images_data = _read_images_as_data_urls(outdir)
+        update_experiment_result(exp_id, width, height, regions, partitions, warning, "completed", images_data=images_data)
     except Exception as exc:
         update_experiment_result(exp_id, width, height, regions, partitions, str(exc), "failed")
         raise
@@ -336,7 +348,7 @@ def execute_benchmark_job(job_id: str, req_dict: Dict[str, Any]) -> None:
         path_b = resolve_safe_path(req_dict["image_b_path"])
         path_gt = resolve_safe_path(req_dict["gt_path"]) if req_dict.get("gt_path") else None
 
-        outdir = EXPERIMENTS_DIR / exp_id
+        outdir = EXPERIMENTS_DIR
         outdir.mkdir(parents=True, exist_ok=True)
 
         create_experiment({
@@ -351,7 +363,6 @@ def execute_benchmark_job(job_id: str, req_dict: Dict[str, Any]) -> None:
             "gt_path": str(path_gt) if path_gt else None,
             "config": req_dict,
             "status": "running",
-            "output_dir": str(outdir),
         })
 
         backends = req_dict.get("backends", ["serial", "openmp"])
@@ -434,7 +445,8 @@ def execute_benchmark_job(job_id: str, req_dict: Dict[str, Any]) -> None:
 
         max_res = max(resolutions) if resolutions else 0
         insert_benchmark_runs(exp_id, all_runs)
-        update_experiment_result(exp_id, max_res, max_res, regions, partitions, "", "completed")
+        images_data = _read_images_as_data_urls(outdir)
+        update_experiment_result(exp_id, max_res, max_res, regions, partitions, "", "completed", images_data=images_data)
 
         JOBS[job_id]["status"] = "completed"
         JOBS[job_id]["progress"] = 100

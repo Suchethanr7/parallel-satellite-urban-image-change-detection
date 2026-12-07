@@ -44,7 +44,6 @@ Satellite/
 ├── api/                  # FastAPI REST server + SQLite database
 ├── frontend/             # ORBITAL React + TypeScript + Tailwind CSS UI
 ├── dataset/              # Input satellite image pairs & ground truth masks
-├── results/              # Experiment outputs & SQLite DB
 ├── build_backend.bat
 ├── start_backend.bat
 ├── start_frontend.bat

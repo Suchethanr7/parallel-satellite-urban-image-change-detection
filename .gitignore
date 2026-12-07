@@ -17,11 +17,6 @@ __pycache__/
 .venv/
 venv/
 
-# Generated experiment data & uploads
-results/experiments.db
-results/experiments/*
-results/uploads/*
-
 # OS / IDE
 .vs/
 .vscode/

@@ -20,6 +20,7 @@ from api.database import (
 from api.runner import (
     JOBS,
     ROOT,
+    TEMP_ROOT,
     execute_benchmark_job,
     execute_detection_experiment,
     get_system_capabilities,
@@ -46,13 +47,12 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-RESULTS_DIR = ROOT / "results"
 DATASET_DIR = ROOT / "dataset"
-UPLOADS_DIR = RESULTS_DIR / "uploads"
-RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+UPLOADS_DIR = TEMP_ROOT / "uploads"
+TEMP_ROOT.mkdir(parents=True, exist_ok=True)
 UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
 
-app.mount("/static/results", StaticFiles(directory=str(RESULTS_DIR)), name="results")
+app.mount("/static/tmp", StaticFiles(directory=str(TEMP_ROOT)), name="tmp")
 if DATASET_DIR.exists():
     app.mount("/static/dataset", StaticFiles(directory=str(DATASET_DIR)), name="dataset")
 
@@ -140,7 +140,7 @@ async def upload_images(
     if ground_truth is not None:
         path_gt = dest_dir / f"GT_{Path(ground_truth.filename or 'gt.png').name}"
         path_gt.write_bytes(await ground_truth.read())
-        gt_url = f"/static/results/uploads/{session_id}/{path_gt.name}"
+        gt_url = f"/static/tmp/uploads/{session_id}/{path_gt.name}"
 
     return {
         "session_id": session_id,
@@ -149,11 +149,11 @@ async def upload_images(
         "width_b": img_b.shape[1],
         "height_b": img_b.shape[0],
         "dimension_mismatch": img_a.shape[:2] != img_b.shape[:2],
-        "image_a_path": f"results/uploads/{session_id}/{path_a.name}",
-        "image_b_path": f"results/uploads/{session_id}/{path_b.name}",
-        "gt_path": f"results/uploads/{session_id}/{path_gt.name}" if path_gt else None,
-        "image_a_url": f"/static/results/uploads/{session_id}/{path_a.name}",
-        "image_b_url": f"/static/results/uploads/{session_id}/{path_b.name}",
+        "image_a_path": str(path_a),
+        "image_b_path": str(path_b),
+        "gt_path": str(path_gt) if path_gt else None,
+        "image_a_url": f"/static/tmp/uploads/{session_id}/{path_a.name}",
+        "image_b_url": f"/static/tmp/uploads/{session_id}/{path_b.name}",
         "gt_url": gt_url,
     }
 
@@ -191,8 +191,8 @@ def preprocess_preview(req: PreprocessPreviewRequest):
     return {
         "width": img_a.shape[1],
         "height": img_a.shape[0],
-        "preview_a_url": "/static/results/uploads/preview/preview_a.png",
-        "preview_b_url": "/static/results/uploads/preview/preview_b.png",
+        "preview_a_url": "/static/tmp/uploads/preview/preview_a.png",
+        "preview_b_url": "/static/tmp/uploads/preview/preview_b.png",
     }
 
 
@@ -289,20 +289,15 @@ def experiment_images(experiment_id: str):
     exp = get_experiment(experiment_id)
     if not exp:
         raise HTTPException(status_code=404, detail="Experiment not found")
-    outdir = Path(exp["output_dir"])
-    urls = {}
-    for name in ["difference", "binary_mask", "refined_mask", "overlay", "regions_overlay"]:
-        f = outdir / f"{name}.png"
-        if f.exists():
-            urls[name] = f"/static/results/experiments/{experiment_id}/{name}.png"
+    urls = dict(exp.get("images_data") or {})
 
     def to_static(p_str: str | None):
         if not p_str:
             return None
         p = Path(p_str).resolve()
         try:
-            rel = p.relative_to(RESULTS_DIR.resolve()).as_posix()
-            return f"/static/results/{rel}"
+            rel = p.relative_to(TEMP_ROOT.resolve()).as_posix()
+            return f"/static/tmp/{rel}"
         except ValueError:
             pass
         try:
